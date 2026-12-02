@@ -1,0 +1,373 @@
+// Prisma Schema for GFit (PostgreSQL)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  USER
+  ADMIN
+  TRAINER
+}
+
+enum Difficulty {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+  PREFER_NOT_TO_SAY
+}
+
+enum ActivityLevel {
+  SEDENTARY
+  LIGHTLY_ACTIVE
+  MODERATELY_ACTIVE
+  VERY_ACTIVE
+  EXTRA_ACTIVE
+}
+
+enum Goal {
+  LOSE_WEIGHT
+  BUILD_MUSCLE
+  MAINTAIN_FITNESS
+  INCREASE_STAMINA
+}
+
+model User {
+  id               String          @id @default(uuid())
+  email            String          @unique
+  password         String
+  name             String
+  role             Role            @default(USER)
+  avatar           String?
+  refreshToken     String?
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+
+  fitnessProfile   FitnessProfile?
+  workouts         Workout[]        @relation("CreatedWorkouts")
+  workoutLogs      WorkoutLog[]
+  weightLogs       WeightLog[]
+  chatMessages     ChatMessage[]
+  subscription     Subscription?
+  bodyMeasurements BodyMeasurement[]
+  userAchievements UserAchievement[]
+  nutritionLogs    NutritionLog[]
+  workoutSchedules WorkoutSchedule[]
+  trainerProfile   TrainerProfile?
+  trainerClients   TrainerClient[]  @relation("TrainerToClients")
+  hiredTrainers    TrainerClient[]  @relation("ClientToTrainers")
+  sentDirectMsgs   DirectMessage[]  @relation("SentDirectMessages")
+
+  @@index([email])
+  @@index([createdAt])
+}
+
+model FitnessProfile {
+  id            String        @id @default(uuid())
+  userId        String        @unique
+  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  age           Int?
+  gender        Gender?
+  weight        Float?
+  targetWeight  Float?
+  height        Float?
+  activityLevel ActivityLevel @default(MODERATELY_ACTIVE)
+  goal          Goal          @default(MAINTAIN_FITNESS)
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+}
+
+model Exercise {
+  id           String     @id @default(uuid())
+  name         String
+  category     String
+  muscleGroup  String
+  equipment    String?
+  difficulty   Difficulty @default(BEGINNER)
+  instructions String?
+  videoUrl     String?
+  isCustom     Boolean    @default(false)
+  createdBy    String?
+
+  workoutExercises WorkoutExercise[]
+  loggedExercises  LoggedExercise[]
+
+  @@index([muscleGroup])
+  @@index([category])
+}
+
+model Workout {
+  id              String      @id @default(uuid())
+  title           String
+  description     String?
+  category        String
+  difficulty      Difficulty  @default(BEGINNER)
+  durationMinutes Int         @default(30)
+  isTemplate      Boolean     @default(false)
+  createdById     String?
+  createdBy       User?       @relation("CreatedWorkouts", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  exercises       WorkoutExercise[]
+  workoutLogs     WorkoutLog[]
+
+  @@index([category])
+  @@index([createdById])
+}
+
+model WorkoutExercise {
+  id          String   @id @default(uuid())
+  workoutId   String
+  workout     Workout  @relation(fields: [workoutId], references: [id], onDelete: Cascade)
+  exerciseId  String
+  exercise    Exercise @relation(fields: [exerciseId], references: [id], onDelete: Cascade)
+  sets        Int      @default(3)
+  reps        Int      @default(10)
+  weight      Float?
+  restSeconds Int      @default(60)
+  orderIndex  Int      @default(0)
+
+  @@index([workoutId])
+  @@index([exerciseId])
+}
+
+model WorkoutLog {
+  id              String   @id @default(uuid())
+  userId          String
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workoutId       String?
+  workout         Workout? @relation(fields: [workoutId], references: [id], onDelete: SetNull)
+  workoutDate     DateTime @default(now())
+  durationMinutes Int
+  caloriesBurned  Int?
+  notes           String?
+  createdAt       DateTime @default(now())
+
+  loggedExercises LoggedExercise[]
+
+  @@index([userId, workoutDate])
+  @@index([createdAt])
+}
+
+model LoggedExercise {
+  id            String     @id @default(uuid())
+  workoutLogId  String
+  workoutLog    WorkoutLog @relation(fields: [workoutLogId], references: [id], onDelete: Cascade)
+  exerciseId    String
+  exercise      Exercise   @relation(fields: [exerciseId], references: [id], onDelete: Cascade)
+  setsCompleted Int
+  repsCompleted Int
+  weightUsed    Float?
+
+  @@index([workoutLogId])
+}
+
+model WeightLog {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  weight    Float
+  logDate   DateTime @default(now())
+  notes     String?
+  createdAt DateTime @default(now())
+
+  @@index([userId, logDate])
+}
+
+model ChatMessage {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role      String   // 'user' | 'assistant' | 'system'
+  content   String
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+}
+
+model Subscription {
+  id                   String   @id @default(uuid())
+  userId               String   @unique
+  user                 User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  stripeCustomerId     String?
+  stripeSubscriptionId String?  @unique
+  stripePriceId        String?
+  status               String   @default("inactive")
+  currentPeriodEnd     DateTime?
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+}
+
+// ── BODY MEASUREMENTS ──
+model BodyMeasurement {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  date      DateTime @default(now())
+  chest     Float?
+  waist     Float?
+  hips      Float?
+  biceps    Float?
+  thighs    Float?
+  calves    Float?
+  shoulders Float?
+  neck      Float?
+  notes     String?
+  createdAt DateTime @default(now())
+
+  @@index([userId, date])
+}
+
+// ── ACHIEVEMENTS ──
+model Achievement {
+  id          String            @id @default(uuid())
+  key         String            @unique  // e.g. 'FIRST_WORKOUT', 'STREAK_7'
+  title       String
+  description String
+  icon        String            // emoji or icon name
+  xpReward    Int               @default(50)
+  category    String            // 'workout', 'streak', 'nutrition', 'measurement'
+  users       UserAchievement[]
+}
+
+model UserAchievement {
+  id            String      @id @default(uuid())
+  userId        String
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  achievementId String
+  achievement   Achievement @relation(fields: [achievementId], references: [id], onDelete: Cascade)
+  unlockedAt    DateTime    @default(now())
+
+  @@unique([userId, achievementId])
+  @@index([userId])
+}
+
+// ── NUTRITION LOGS ──
+model NutritionLog {
+  id           String      @id @default(uuid())
+  userId       String
+  user         User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  date         DateTime    @default(now())
+  mealType     String      // 'breakfast', 'lunch', 'dinner', 'snack'
+  foodName     String
+  calories     Int
+  proteinG     Float       @default(0)
+  carbsG       Float       @default(0)
+  fatG         Float       @default(0)
+  fiberG       Float       @default(0)
+  quantity     Float       @default(1)
+  unit         String      @default("serving")
+  notes        String?
+  createdAt    DateTime    @default(now())
+
+  @@index([userId, date])
+}
+
+// ── WORKOUT SCHEDULE / CALENDAR ──
+model WorkoutSchedule {
+  id              String   @id @default(uuid())
+  userId          String
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  scheduledDate   DateTime
+  dayOfWeek       Int      // 0=Sun, 1=Mon, ... 6=Sat
+  title           String
+  workoutId       String?
+  muscleGroup     String?
+  durationMinutes Int      @default(45)
+  notes           String?
+  isCompleted     Boolean  @default(false)
+  isRecurring     Boolean  @default(false)
+  createdAt       DateTime @default(now())
+
+  @@index([userId, scheduledDate])
+}
+
+// ── RAG KNOWLEDGE BASE CHUNKS ──
+model DocumentChunk {
+  id        String   @id @default(uuid())
+  title     String?
+  content   String   @db.Text
+  embedding Float[]
+  metadata  Json?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([createdAt])
+}
+
+// ── PERSONAL TRAINER PROFILES ──
+model TrainerProfile {
+  id              String   @id @default(uuid())
+  userId          String   @unique
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title           String
+  specialty       String
+  experience      String
+  bio             String
+  skills          String[]
+  feeMonthlyINR   Int      @default(2499)
+  feeQuarterlyINR Int      @default(6499)
+  rating          Float    @default(4.9)
+  reviewsCount    Int      @default(50)
+  verified        Boolean  @default(true)
+  avatarBg        String   @default("from-emerald-500 to-teal-600")
+  welcomeMessage  String
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+// ── TRAINER-CLIENT RELATIONSHIPS ──
+model TrainerClient {
+  id           String          @id @default(uuid())
+  trainerId    String
+  trainer      User            @relation("TrainerToClients", fields: [trainerId], references: [id], onDelete: Cascade)
+  clientId     String
+  client       User            @relation("ClientToTrainers", fields: [clientId], references: [id], onDelete: Cascade)
+  status       String          @default("active")
+  billingCycle String          @default("monthly")
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+  messages     DirectMessage[]
+
+  @@unique([trainerId, clientId])
+  @@index([trainerId])
+  @@index([clientId])
+}
+
+// ── 1-ON-1 DIRECT MESSAGES (TRAINER <-> CLIENT) ──
+model DirectMessage {
+  id              String        @id @default(uuid())
+  trainerClientId String
+  trainerClient   TrainerClient @relation(fields: [trainerClientId], references: [id], onDelete: Cascade)
+  senderId        String
+  sender          User          @relation("SentDirectMessages", fields: [senderId], references: [id], onDelete: Cascade)
+  content         String        @db.Text
+  createdAt       DateTime      @default(now())
+
+  @@index([trainerClientId, createdAt])
+}
+
+// ── MASTER FOOD CATALOG ──
+model FoodItem {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  calories  Int
+  proteinG  Float    @default(0)
+  carbsG    Float    @default(0)
+  fatG      Float    @default(0)
+  fiberG    Float    @default(0)
+  unit      String   @default("1 serving")
+  createdAt DateTime @default(now())
+}
