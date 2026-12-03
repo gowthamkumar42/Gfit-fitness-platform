@@ -18,8 +18,13 @@ app.use(helmet());
 
 const allowedOrigins = (process.env.CLIENT_URL || 'http://localhost:3000')
   .split(',')
-  .map((o) => o.trim())
-  .filter(Boolean);
+  .map((o) => o.trim().replace(/\/+$/, ''))
+  .filter(Boolean)
+  .flatMap((origin) =>
+    /^https?:\/\//i.test(origin)
+      ? [origin]
+      : [`https://${origin}`, `http://${origin}`]
+  );
 
 app.use(
   cors({

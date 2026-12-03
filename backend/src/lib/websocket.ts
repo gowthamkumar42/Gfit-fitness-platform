@@ -1,6 +1,7 @@
 import { Server as HTTPServer } from 'http';
 import { WebSocketServer, WebSocket } from 'ws';
 import jwt from 'jsonwebtoken';
+import { getJwtSecret } from '../config/env';
 
 export interface WSMessage {
   type:
@@ -29,8 +30,7 @@ const socketToUser = new Map<WebSocket, string>();
 
 function attachUserSocket(ws: WebSocket, token: string): void {
   try {
-    const secret = process.env.JWT_SECRET || 'secret';
-    const decoded = jwt.verify(token, secret) as { id?: string };
+    const decoded = jwt.verify(token, getJwtSecret()) as { id?: string };
     if (!decoded?.id) return;
 
     // Detach previous user mapping if any

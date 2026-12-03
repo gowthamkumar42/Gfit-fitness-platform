@@ -1,0 +1,39 @@
+# Render Blueprint specification for GFit
+# Docs: https://render.com/docs/blueprint-spec
+
+databases:
+  - name: gfit-db
+    databaseName: gfit_db
+    user: gfit_user
+    plan: free
+
+services:
+  - type: web
+    name: gfit-backend
+    runtime: node
+    rootDir: backend
+    plan: free
+    healthCheckPath: /health
+    buildCommand: npm install --include=dev && npx prisma generate && npm run build
+    startCommand: npx prisma db push --skip-generate && npm start
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: gfit-db
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_REFRESH_SECRET
+        generateValue: true
+      # Set CLIENT_URL in the Render Dashboard to your deployed frontend URL (comma-separated for multiple origins):
+      # - key: CLIENT_URL
+      #   value: https://your-frontend.onrender.com
+      # Optional integrations (set in Render Dashboard -> Environment as needed):
+      # - key: REDIS_URL
+      # - key: GROQ_API_KEY
+      # - key: GEMINI_API_KEY
+      # - key: STRIPE_SECRET_KEY
+      # - key: STRIPE_WEBHOOK_SECRET
+      # - key: STRIPE_PREMIUM_PRICE_ID

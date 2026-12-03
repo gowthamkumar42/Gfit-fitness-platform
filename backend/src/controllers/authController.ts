@@ -3,15 +3,14 @@ import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
 import { prisma } from '../lib/prisma';
 import { AppError } from '../middleware/errorHandler';
+import { getJwtSecret, getJwtRefreshSecret } from '../config/env';
 
 const generateAccessToken = (id: string): string => {
-  const secret = process.env.JWT_SECRET || 'secret';
-  return jwt.sign({ id }, secret, { expiresIn: '15m' });
+  return jwt.sign({ id }, getJwtSecret(), { expiresIn: '15m' });
 };
 
 const generateRefreshToken = (id: string): string => {
-  const secret = process.env.JWT_REFRESH_SECRET || 'refreshsecret';
-  return jwt.sign({ id }, secret, { expiresIn: '7d' });
+  return jwt.sign({ id }, getJwtRefreshSecret(), { expiresIn: '7d' });
 };
 
 const getCookieOptions = (maxAge?: number) => {
@@ -135,8 +134,7 @@ export const refreshToken = async (req: Request, res: Response, next: NextFuncti
     const token = req.cookies?.refreshToken || req.body?.refreshToken;
     if (!token) throw new AppError('No refresh token provided.', 401);
 
-    const secret = process.env.JWT_REFRESH_SECRET || 'refreshsecret';
-    const decoded = jwt.verify(token, secret) as { id: string };
+    const decoded = jwt.verify(token, getJwtRefreshSecret()) as { id: string };
     const user = await prisma.user.findUnique({ where: { id: decoded.id } });
 
     if (!user || user.refreshToken !== token) {

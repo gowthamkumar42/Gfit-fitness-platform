@@ -1,21 +1,27 @@
-import dotenv from 'dotenv';
-dotenv.config();
-
-import { prisma } from './lib/prisma';
-import { initKafkaProducer } from './lib/kafka';
-import { startAuthService } from './services/auth-service';
-import { startWorkoutService } from './services/workout-service';
-import { startAnalyticsService } from './services/analytics-service';
-import { startChatService } from './services/chat-service';
-import { startGateway } from './services/gateway';
+import { validateEnvOrExit } from './config/env';
 
 async function startMicroservicesCluster() {
+  // Validate environment before importing services that initialize sockets, queues, or clients
+  validateEnvOrExit();
+
   try {
-    if (process.env.NODE_ENV === 'production') {
-      if (!process.env.JWT_SECRET || !process.env.JWT_REFRESH_SECRET) {
-        throw new Error('JWT_SECRET and JWT_REFRESH_SECRET must be set in production.');
-      }
-    }
+    const [
+      { prisma },
+      { initKafkaProducer },
+      { startAuthService },
+      { startWorkoutService },
+      { startAnalyticsService },
+      { startChatService },
+      { startGateway },
+    ] = await Promise.all([
+      import('./lib/prisma'),
+      import('./lib/kafka'),
+      import('./services/auth-service'),
+      import('./services/workout-service'),
+      import('./services/analytics-service'),
+      import('./services/chat-service'),
+      import('./services/gateway'),
+    ]);
 
     console.log('🚀 Starting GFit Event-Driven Microservices Cluster...');
 
@@ -29,7 +35,9 @@ async function startMicroservicesCluster() {
     // 3. Start Downstream Microservices
     startAuthService();
     startWorkoutService();
-    startAnalyticsService();
+    startAnalyticsService().catch((e) =>
+      console.warn('Analytics service background note:', e.message)
+    );
     startChatService();
 
     // 4. Start Central API Gateway (Port 5000)

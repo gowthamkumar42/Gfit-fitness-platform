@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 import { prisma } from '../lib/prisma';
+import { getJwtSecret } from '../config/env';
 
 export interface AuthenticatedRequest extends Request {
   user?: any;
@@ -25,8 +26,7 @@ export const protect = async (
       return;
     }
 
-    const secret = process.env.JWT_SECRET || 'secret';
-    const decoded = jwt.verify(token, secret) as { id: string };
+    const decoded = jwt.verify(token, getJwtSecret()) as { id: string };
 
     const user = await prisma.user.findUnique({
       where: { id: decoded.id },

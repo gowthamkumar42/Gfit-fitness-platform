@@ -36,10 +36,15 @@ app.get('/health', (req, res) => {
 
 app.use(errorHandler);
 
-// Initialize WebSocket Server on HTTP server instance
-initWebSocketServer(server);
+let wsInitialized = false;
 
 export const startChatService = () => {
+  if (!wsInitialized) {
+    // Initialize WebSocket Server only when starting the service
+    initWebSocketServer(server);
+    wsInitialized = true;
+  }
+
   return server.listen(PORT, () => {
     console.log(`🤖 [AI Coach & WebSockets Microservice] Running on port ${PORT}`);
   });
